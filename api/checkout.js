@@ -28,15 +28,12 @@ export default async function handler(req, res) {
         return res.status(409).json({ error: 'Una de las prendas ya no está disponible.' });
       }
     }
-    const total = lista.reduce((s, i) => s + PRENDAS[i].precio, ENVIOS[datos.envio]);
+    const total = lista.reduce((s, i) => s + PRENDAS[i].precio, 0);
     await db.set(`pedido:${pedido}`, { ids: lista, datos, total, estado: 'pendiente', creado: new Date().toISOString() });
 
     const base = `https://${req.headers.host}`;
     const pref = await preferencias().create({ body: {
-      items: [
-        ...lista.map(i => ({ id: i, title: PRENDAS[i].nombre, quantity: 1, unit_price: PRENDAS[i].precio, currency_id: 'ARS' })),
-        { id: 'envio', title: `Envío a ${datos.envio}`, quantity: 1, unit_price: ENVIOS[datos.envio], currency_id: 'ARS' },
-      ],
+      items: lista.map(i => ({ id: i, title: PRENDAS[i].nombre, quantity: 1, unit_price: PRENDAS[i].precio, currency_id: 'ARS' })),
       external_reference: pedido,
       back_urls: { success: `${base}/?pago=ok`, pending: `${base}/?pago=pendiente`, failure: `${base}/?pago=error` },
       auto_return: 'approved',
@@ -46,7 +43,7 @@ export default async function handler(req, res) {
       expiration_date_to: vence.toISOString(),
       statement_descriptor: 'FILLMORE',
     } });
-    res.json({ url: pref.init_point });
+    res.json({ url: pref.init_point, pedido });
   } catch (error) {
     console.error(error);
     await liberar();
