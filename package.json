@@ -1,0 +1,9 @@
+{
+  "name": "fillmore",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@upstash/redis": "^1.41.1",
+    "mercadopago": "^3.7.0"
+  }
+}
