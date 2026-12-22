@@ -1759,7 +1759,7 @@
 <aside aria-hidden="true" aria-label="Carrito" class="bag-drawer" id="bagDrawer">
 <div class="drawer-head"><h2>Carrito.</h2><button aria-label="Cerrar carrito" class="close-button" id="closeBag">×</button></div>
 <div class="bag-items" id="bagItems"><p class="bag-empty">Todavía no agregaste prendas al carrito.<br/>El archivo te espera.</p></div>
-<div class="drawer-bottom"><p>Pagás online con Mercado Pago. La prenda se reserva 30 minutos.</p><button class="whatsapp-button" id="whatsappOrder">Comprar <span id="bagTotal"></span></button></div>
+<div class="drawer-bottom"><p>Pagás online con Mercado Pago. La prenda se reserva 30 minutos. El envío se paga aparte y se coordina por WhatsApp.</p><button class="whatsapp-button" id="whatsappOrder">Comprar <span id="bagTotal"></span></button></div>
 </aside>
 <div class="checkout" id="checkout" aria-hidden="true">
   <div class="checkout-backdrop" data-close-checkout></div>
@@ -1775,8 +1775,8 @@
       <fieldset class="ship-choice">
         <legend>Tipo de envío</legend>
         <div class="ship-options">
-          <label class="ship-option"><input type="radio" name="envio" value="sucursal" required><span>A sucursal</span></label>
-          <label class="ship-option"><input type="radio" name="envio" value="domicilio"><span>A domicilio</span></label>
+          <label class="ship-option"><input type="radio" name="envio" value="sucursal" required><span>A sucursal ($8.000)</span></label>
+          <label class="ship-option"><input type="radio" name="envio" value="domicilio"><span>A domicilio ($11.000)</span></label>
         </div>
       </fieldset>
       <div data-ship="domicilio" hidden>
@@ -2074,15 +2074,12 @@ const IMAGE_ASSETS = {"fillmore-logo":"data:image/png;base64,iVBORw0KGgoAAAANSUh
   const checkout = $('#checkout');
   const checkoutForm = $('#checkoutForm');
   const money = n => '$' + n.toLocaleString('es-AR');
-  const SHIPPING_COST = { domicilio: 11000, sucursal: 8000 };
   function renderCheckoutSummary() {
     const items = bag();
     const nums = items.map(p => parseInt(String(p.price).replace(/\D/g, ''), 10));
     const subtotal = nums.length && nums.every(n => !isNaN(n)) ? nums.reduce((a, b) => a + b, 0) : null;
-    const mode = checkoutForm.elements['envio'].value;
-    const ship = SHIPPING_COST[mode];
-    const total = subtotal !== null ? subtotal + (ship || 0) : null;
-    $('#checkoutSummary').innerHTML = items.map(p => `<div class="checkout-line"><span>${p.name}</span><span>${p.price}</span></div>`).join('') + (ship !== undefined ? `<div class="checkout-line"><span>Envío ${mode === 'domicilio' ? 'a domicilio' : 'a sucursal'}</span><span>${money(ship)}</span></div>` : '') + (total !== null ? `<div class="checkout-line total"><span>Total</span><span>${money(total)}</span></div>` : '');
+    const total = subtotal;
+    $('#checkoutSummary').innerHTML = items.map(p => `<div class="checkout-line"><span>${p.name}</span><span>${p.price}</span></div>`).join('') + '<div class="checkout-line"><span>Envío no incluido</span><span>Se coordina por WhatsApp</span></div>' + (total !== null ? `<div class="checkout-line total"><span>Total</span><span>${money(total)}</span></div>` : '');
     return total;
   }
   function syncShipping() {
@@ -2127,6 +2124,9 @@ const IMAGE_ASSETS = {"fillmore-logo":"data:image/png;base64,iVBORw0KGgoAAAANSUh
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
+      try {
+        localStorage.setItem('fillmore_pedido', JSON.stringify({ pedido: result.pedido, prendas: items.map(p => p.name), datos: Object.fromEntries(new FormData(checkoutForm)) }));
+      } catch (_) {}
       location.href = result.url;
     } catch (error) {
       toast(error.message || 'No se pudo iniciar el pago');
@@ -2160,13 +2160,29 @@ const IMAGE_ASSETS = {"fillmore-logo":"data:image/png;base64,iVBORw0KGgoAAAANSUh
     if (result.estado !== 'approved') { toast('El pago no se confirmó. Si te descontaron el dinero, escribinos por WhatsApp.'); return; }
     bagIds = bagIds.filter(x => !result.prendas.includes(x));
     updateBag();
+    showShippingBanner(result.pedido);
+  }
+
+  // Cartel para coordinar el envío por WhatsApp.
+  function showShippingBanner(pedido) {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem('fillmore_pedido') || '{}'); } catch (_) {}
+    let message = `Hola! Ya pagué mi pedido ${pedido} y quiero coordinar el envío.`;
+    if (saved.pedido === pedido) {
+      const d = saved.datos;
+      message += '\n\nPrendas: ' + saved.prendas.join(', ') +
+        `\nNombre: ${d.nombre}\nDNI: ${d.dni}\nTeléfono: ${d.cel}\nMail: ${d.mail}\nCódigo postal: ${d.cp}` +
+        (d.envio === 'domicilio'
+          ? `\nEnvío a domicilio: ${d.direccion}, ${d.ciudad}, ${d.provincia}`
+          : `\nEnvío a sucursal: ${d.sucursal}`);
+    }
     const link = document.createElement('a');
     link.className = 'whatsapp-button';
     link.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;z-index:200;justify-content:center;text-align:center';
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.href = `https://wa.me/${STORE_CONFIG.whatsapp}?text=` + encodeURIComponent(`Hola! Ya pagué mi pedido ${result.pedido}`);
-    link.textContent = '¡Pago aprobado! Avisanos por WhatsApp ↗';
+    link.href = `https://wa.me/${STORE_CONFIG.whatsapp}?text=` + encodeURIComponent(message);
+    link.textContent = 'Coordinar envío por WhatsApp ↗';
     document.body.appendChild(link);
   }
 
