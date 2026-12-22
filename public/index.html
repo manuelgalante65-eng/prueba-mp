@@ -2167,7 +2167,7 @@ const IMAGE_ASSETS = {"fillmore-logo":"data:image/png;base64,iVBORw0KGgoAAAANSUh
   function showShippingBanner(pedido) {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem('fillmore_pedido') || '{}'); } catch (_) {}
-    let message = `Hola! Ya pagué mi pedido ${pedido} y quiero coordinar el envío.`;
+    let message = `Hola! Ya pagué mi pedido y quiero coordinar el envío.`;
     if (saved.pedido === pedido) {
       const d = saved.datos;
       message += '\n\nPrendas: ' + saved.prendas.join(', ') +
