@@ -2407,6 +2407,16 @@ const IMAGE_ASSETS = {"fillmore-logo":"data:image/webp;base64,UklGRpgrAQBXRUJQVl
       });
     });
     bagIds = bagIds.filter(id => !SOLD_IDS.includes(id));
+    sortCards();
+  }
+  // Disponibles primero en cada sección; en "Disponible" las vendidas se ocultan.
+  function sortCards() {
+    const sold = card => !!card.querySelector('.add-button.out-of-stock');
+    document.querySelectorAll('.drop01-grid').forEach(grid => {
+      const cards = Array.from(grid.querySelectorAll(':scope > [data-product-card]'));
+      cards.sort((a, b) => sold(a) - sold(b)).forEach(card => grid.appendChild(card));
+      if (grid.closest('#page-disponible')) cards.forEach(card => { sold(card) ? card.style.setProperty('display', 'none', 'important') : card.style.removeProperty('display'); });
+    });
   }
   applySold();
   updateSoldCounts();
